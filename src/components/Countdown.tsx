@@ -54,21 +54,29 @@ const Countdown: React.FC<CountdownProps> = ({ targetDate, onClick }) => {
     const [notificationSent, setNotificationSent] = useState(false);
 
     useEffect(() => {
-        const now = dayjs();
-        const millisecondsUntilNextSecond = 1000 - now.millisecond();
+        let timeout: ReturnType<typeof setTimeout>;
 
-        const timeout = setTimeout(() => {
+        // Schedule each update for the moment the remaining whole seconds
+        // change, measured from the target time rather than the wall clock, so
+        // the display doesn't carry the sub-second offset from when the
+        // countdown started. The extra millisecond lands just past the
+        // boundary, so the floored seconds have already changed.
+        const tick = () => {
             setTimeLeft(calculateTimeLeft());
-        }, millisecondsUntilNextSecond);
+            const difference = dayjs(targetDate).diff(dayjs());
+            if (difference > 0) {
+                timeout = setTimeout(tick, (difference % 1000) + 1);
+            }
+        };
 
-        const interval = setInterval(() => {
-            setTimeLeft(calculateTimeLeft());
-        }, 1000);
+        const difference = dayjs(targetDate).diff(dayjs());
+        if (difference > 0) {
+            timeout = setTimeout(tick, (difference % 1000) + 1);
+        }
 
-        // Cleanup interval and timeout on component unmount or effect re-run
+        // Cleanup timeout on component unmount or effect re-run
         return () => {
             clearTimeout(timeout);
-            clearInterval(interval);
         };
     }, []);
 
